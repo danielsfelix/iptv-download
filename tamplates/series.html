@@ -1,0 +1,406 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-3">
+        <!-- Filtros -->
+        <div class="card mb-4">
+            <div class="card-header bg-primary text-white">
+                <i class="bi bi-funnel"></i> Filtros
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label for="categoryFilter" class="form-label">Categoria</label>
+                    <select class="form-select" id="categoryFilter">
+                        <option value="">Todas as categorias</option>
+                        {% for category in categories %}
+                        <option value="{{ category.category_id }}">
+                            {{ category.category_name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                
+                <div class="mb-3">
+                    <label for="searchFilter" class="form-label">Buscar</label>
+                    <div class="input-group">
+                        <input type="text" class="form-control" id="searchFilter" 
+                               placeholder="Nome da série...">
+                        <button class="btn btn-outline-secondary" type="button" id="searchButton">
+                            <i class="bi bi-search"></i>
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="d-grid">
+                    <button class="btn btn-secondary" id="clearFilters">
+                        <i class="bi bi-x-circle"></i> Limpar Filtros
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Status -->
+        <div class="card">
+            <div class="card-header bg-info text-white">
+                <i class="bi bi-info-circle"></i> Informações
+            </div>
+            <div class="card-body">
+                <p>
+                    <i class="bi bi-server text-primary"></i>
+                    <strong>Servidor:</strong> {{ server_name }}
+                </p>
+                <div id="seriesCount" class="alert alert-light">
+                    Carregando séries...
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-9">
+        <!-- Lista de Séries -->
+        <div class="card">
+            <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
+                <span>
+                    <i class="bi bi-tv"></i> Séries Disponíveis
+                </span>
+                <div class="spinner-border spinner-border-sm" role="status" id="loadingSpinner">
+                    <span class="visually-hidden">Carregando...</span>
+                </div>
+            </div>
+            <div class="card-body">
+                <div id="seriesGrid" class="row">
+                    <!-- Séries serão carregadas aqui -->
+                </div>
+                
+                <div id="noSeries" class="text-center py-5 d-none">
+                    <i class="bi bi-tv display-1 text-muted"></i>
+                    <h4 class="mt-3">Nenhuma série encontrada</h4>
+                    <p class="text-muted">Tente alterar os filtros de busca</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal de Detalhes da Série -->
+<div class="modal fade" id="seriesModal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="seriesModalTitle"></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="seriesDetails">
+                    <!-- Detalhes serão carregados aqui -->
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let currentSeries = null;
+
+document.addEventListener('DOMContentLoaded', function() {
+    // Carregar séries iniciais
+    loadSeries();
+    
+    // Event listeners para filtros
+    document.getElementById('categoryFilter').addEventListener('change', loadSeries);
+    document.getElementById('searchButton').addEventListener('click', loadSeries);
+    document.getElementById('searchFilter').addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') loadSeries();
+    });
+    document.getElementById('clearFilters').addEventListener('click', function() {
+        document.getElementById('categoryFilter').value = '';
+        document.getElementById('searchFilter').value = '';
+        loadSeries();
+    });
+});
+
+function loadSeries() {
+    const category = document.getElementById('categoryFilter').value;
+    const search = document.getElementById('searchFilter').value;
+    
+    // Mostrar spinner
+    document.getElementById('loadingSpinner').classList.remove('d-none');
+    document.getElementById('seriesGrid').innerHTML = '';
+    document.getElementById('noSeries').classList.add('d-none');
+    
+    // Construir URL da API
+    let url = `/api/get_series`;
+    if (category) url += `?category_id=${category}`;
+    if (search) url += `${category ? '&' : '?'}search=${search}`;
+    
+    fetch(url)
+        .then(response => response.json())
+        .then(data => {
+            document.getElementById('loadingSpinner').classList.add('d-none');
+            
+            if (data.series && data.series.length > 0) {
+                displaySeries(data.series);
+                updateSeriesCount(data.series.length);
+            } else {
+                document.getElementById('noSeries').classList.remove('d-none');
+                updateSeriesCount(0);
+            }
+        });
+}
+
+function displaySeries(seriesList) {
+    const grid = document.getElementById('seriesGrid');
+    grid.innerHTML = '';
+    
+    seriesList.forEach(series => {
+        const col = document.createElement('div');
+        col.className = 'col-md-4 col-lg-3 mb-4';
+        
+        col.innerHTML = `
+            <div class="card h-100 series-card">
+                <div class="card-img-top bg-dark text-center py-4">
+                    <i class="bi bi-tv display-4 text-light"></i>
+                </div>
+                <div class="card-body">
+                    <h6 class="card-title text-truncate" title="${series.name}">
+                        ${series.name}
+                    </h6>
+                    <p class="card-text small text-muted">
+                        <i class="bi bi-collection"></i> ${series.category_name || 'Não categorizada'}
+                    </p>
+                </div>
+                <div class="card-footer bg-transparent">
+                    <div class="d-grid gap-2">
+                        <button class="btn btn-sm btn-outline-primary view-series" 
+                                data-series='${JSON.stringify(series).replace(/'/g, "&#39;")}'>
+                            <i class="bi bi-eye"></i> Episódios
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `;
+        
+        grid.appendChild(col);
+    });
+    
+    // Adicionar event listeners aos botões
+    document.querySelectorAll('.view-series').forEach(button => {
+        button.addEventListener('click', function() {
+            const seriesData = JSON.parse(this.dataset.series.replace(/&#39;/g, "'"));
+            loadSeriesDetails(seriesData);
+        });
+    });
+}
+
+function loadSeriesDetails(series) {
+    currentSeries = series;
+    
+    document.getElementById('seriesModalTitle').textContent = series.name;
+    
+    // Mostrar loading no modal
+    document.getElementById('seriesDetails').innerHTML = `
+        <div class="text-center py-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Carregando...</span>
+            </div>
+            <p class="mt-2">Carregando episódios...</p>
+        </div>
+    `;
+    
+    // Carregar detalhes da série
+    fetch(`/api/get_series_details?series_id=${series.series_id}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.details && data.details.seasons) {
+                displaySeriesSeasons(data.details.seasons);
+            } else {
+                document.getElementById('seriesDetails').innerHTML = `
+                    <div class="alert alert-warning">
+                        Nenhum episódio encontrado para esta série.
+                    </div>
+                `;
+            }
+        });
+    
+    // Mostrar modal
+    const modal = new bootstrap.Modal(document.getElementById('seriesModal'));
+    modal.show();
+}
+
+function displaySeriesSeasons(seasons) {
+    const seasonsDiv = document.getElementById('seriesDetails');
+    let html = '<div class="accordion" id="seasonsAccordion">';
+    
+    // Ordenar temporadas
+    const sortedSeasons = Object.keys(seasons).sort((a, b) => parseInt(a) - parseInt(b));
+    
+    sortedSeasons.forEach(seasonNum => {
+        const episodes = seasons[seasonNum];
+        const accordionId = `season${seasonNum}`;
+        
+        html += `
+            <div class="accordion-item">
+                <h2 class="accordion-header">
+                    <button class="accordion-button collapsed" type="button" 
+                            data-bs-toggle="collapse" data-bs-target="#${accordionId}">
+                        <i class="bi bi-collection-play"></i>
+                        Temporada ${seasonNum} 
+                        <span class="badge bg-secondary ms-2">${episodes.length} episódios</span>
+                    </button>
+                </h2>
+                <div id="${accordionId}" class="accordion-collapse collapse" 
+                     data-bs-parent="#seasonsAccordion">
+                    <div class="accordion-body">
+                        <div class="list-group">
+        `;
+        
+        // Ordenar episódios
+        episodes.sort((a, b) => {
+            return parseInt(a.episode_num || 0) - parseInt(b.episode_num || 0);
+        });
+        
+        episodes.forEach(episode => {
+            const epNum = episode.episode_num || '?';
+            const title = episode.title || `Episódio ${epNum}`;
+            const duration = episode.duration ? formatDuration(episode.duration) : 'N/A';
+            
+            html += `
+                <div class="list-group-item d-flex justify-content-between align-items-center">
+                    <div>
+                        <strong>E${String(epNum).padStart(2, '0')}:</strong> ${title}
+                        <br>
+                        <small class="text-muted">
+                            <i class="bi bi-clock"></i> ${duration}
+                        </small>
+                    </div>
+                    <div>
+                        <button class="btn btn-sm btn-success download-episode" 
+                                data-season="${seasonNum}" 
+                                data-episode='${JSON.stringify(episode).replace(/'/g, "&#39;")}'>
+                            <i class="bi bi-download"></i> Baixar
+                        </button>
+                        <button class="btn btn-sm btn-outline-info ms-1" 
+                                onclick="downloadAllSeasonEpisodes(${seasonNum})"
+                                title="Baixar toda a temporada">
+                            <i class="bi bi-download"></i> Todos
+                        </button>
+                    </div>
+                </div>
+            `;
+        });
+        
+        html += `
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    });
+    
+    html += '</div>';
+    seasonsDiv.innerHTML = html;
+    
+    // Adicionar event listeners aos botões de download
+    document.querySelectorAll('.download-episode').forEach(button => {
+        button.addEventListener('click', function() {
+            const seasonNum = this.dataset.season;
+            const episodeData = JSON.parse(this.dataset.episode.replace(/&#39;/g, "'"));
+            downloadEpisode(seasonNum, episodeData);
+        });
+    });
+}
+
+function downloadEpisode(seasonNum, episode) {
+    if (!currentSeries) return;
+    
+    Swal.fire({
+        title: 'Confirmar Download',
+        html: `Deseja baixar o episódio:<br>
+               <strong>${currentSeries.name}</strong><br>
+               Temporada ${seasonNum}, Episódio ${episode.episode_num}: ${episode.title}?`,
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: 'Sim, baixar!',
+        cancelButtonText: 'Cancelar'
+    }).then((result) => {
+        if (result.isConfirmed) {
+            fetch('/api/download_episode', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    series: currentSeries,
+                    season: parseInt(seasonNum),
+                    episode: episode
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    Swal.fire(
+                        'Sucesso!',
+                        'Download adicionado à fila.',
+                        'success'
+                    );
+                } else {
+                    Swal.fire(
+                        'Erro!',
+                        data.message,
+                        'error'
+                    );
+                }
+            });
+        }
+    });
+}
+
+function downloadAllSeasonEpisodes(seasonNum) {
+    if (!currentSeries) return;
+    
+    Swal.fire({
+        title: 'Confirmar Download',
+        html: `Deseja baixar <strong>TODOS</strong> os episódios da<br>
+               Temporada ${seasonNum} de <strong>${currentSeries.name}</strong>?`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Sim, baixar tudo!',
+        cancelButtonText: 'Cancelar'
+    }).then((result) => {
+        if (result.isConfirmed) {
+            // Fechar modal
+            const modal = bootstrap.Modal.getInstance(document.getElementById('seriesModal'));
+            if (modal) modal.hide();
+            
+            Swal.fire(
+                'Em desenvolvimento',
+                'Esta funcionalidade será implementada em breve!',
+                'info'
+            );
+        }
+    });
+}
+
+function formatDuration(seconds) {
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    
+    if (hours > 0) {
+        return `${hours}h ${minutes}m`;
+    } else {
+        return `${minutes}m`;
+    }
+}
+
+function updateSeriesCount(count) {
+    const countDiv = document.getElementById('seriesCount');
+    countDiv.innerHTML = `
+        <i class="bi bi-tv text-primary"></i>
+        <strong>Séries encontradas:</strong> ${count}
+    `;
+}
+</script>
+{% endblock %}

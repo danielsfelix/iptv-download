@@ -1,0 +1,355 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-3">
+        <!-- Filtros -->
+        <div class="card mb-4">
+            <div class="card-header bg-primary text-white">
+                <i class="bi bi-funnel"></i> Filtros
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label for="categoryFilter" class="form-label">Categoria</label>
+                    <select class="form-select" id="categoryFilter">
+                        <option value="">Todas as categorias</option>
+                        {% for category in categories %}
+                        <option value="{{ category.category_id }}">
+                            {{ category.category_name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                
+                <div class="mb-3">
+                    <label for="searchFilter" class="form-label">Buscar</label>
+                    <div class="input-group">
+                        <input type="text" class="form-control" id="searchFilter" 
+                               placeholder="Nome do filme...">
+                        <button class="btn btn-outline-secondary" type="button" id="searchButton">
+                            <i class="bi bi-search"></i>
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="d-grid">
+                    <button class="btn btn-secondary" id="clearFilters">
+                        <i class="bi bi-x-circle"></i> Limpar Filtros
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Status -->
+        <div class="card">
+            <div class="card-header bg-info text-white">
+                <i class="bi bi-info-circle"></i> Informações
+            </div>
+            <div class="card-body">
+                <p>
+                    <i class="bi bi-server text-primary"></i>
+                    <strong>Servidor:</strong> {{ server_name }}
+                </p>
+                <div id="movieCount" class="alert alert-light">
+                    Carregando filmes...
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-9">
+        <!-- Lista de Filmes -->
+        <div class="card">
+            <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
+                <span>
+                    <i class="bi bi-film"></i> Filmes Disponíveis
+                </span>
+                <div class="spinner-border spinner-border-sm" role="status" id="loadingSpinner">
+                    <span class="visually-hidden">Carregando...</span>
+                </div>
+            </div>
+            <div class="card-body">
+                <div id="moviesGrid" class="row">
+                    <!-- Filmes serão carregados aqui -->
+                </div>
+                
+                <div id="noMovies" class="text-center py-5 d-none">
+                    <i class="bi bi-film display-1 text-muted"></i>
+                    <h4 class="mt-3">Nenhum filme encontrado</h4>
+                    <p class="text-muted">Tente alterar os filtros de busca</p>
+                </div>
+                
+                <!-- Paginação -->
+                <nav id="pagination" class="mt-4 d-none">
+                    <ul class="pagination justify-content-center">
+                        <!-- Paginação será gerada aqui -->
+                    </ul>
+                </nav>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal de Detalhes do Filme -->
+<div class="modal fade" id="movieModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="movieModalTitle"></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-4">
+                        <img id="moviePoster" src="" class="img-fluid rounded" 
+                             style="max-height: 300px; object-fit: cover;">
+                    </div>
+                    <div class="col-md-8">
+                        <p id="movieDescription" class="card-text"></p>
+                        <ul class="list-group list-group-flush">
+                            <li class="list-group-item">
+                                <i class="bi bi-clock text-primary"></i>
+                                <strong>Duração:</strong> <span id="movieDuration"></span>
+                            </li>
+                            <li class="list-group-item">
+                                <i class="bi bi-calendar text-primary"></i>
+                                <strong>Ano:</strong> <span id="movieYear"></span>
+                            </li>
+                            <li class="list-group-item">
+                                <i class="bi bi-star text-primary"></i>
+                                <strong>Nota:</strong> <span id="movieRating"></span>
+                            </li>
+                            <li class="list-group-item">
+                                <i class="bi bi-collection text-primary"></i>
+                                <strong>Categoria:</strong> <span id="movieCategory"></span>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="bi bi-x-circle"></i> Fechar
+                </button>
+                <button type="button" class="btn btn-primary" id="downloadMovieBtn">
+                    <i class="bi bi-download"></i> Baixar Filme
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let currentMovie = null;
+let currentPage = 1;
+const moviesPerPage = 12;
+
+document.addEventListener('DOMContentLoaded', function() {
+    // Carregar filmes iniciais
+    loadMovies();
+    
+    // Event listeners para filtros
+    document.getElementById('categoryFilter').addEventListener('change', loadMovies);
+    document.getElementById('searchButton').addEventListener('click', loadMovies);
+    document.getElementById('searchFilter').addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') loadMovies();
+    });
+    document.getElementById('clearFilters').addEventListener('click', function() {
+        document.getElementById('categoryFilter').value = '';
+        document.getElementById('searchFilter').value = '';
+        loadMovies();
+    });
+    
+    // Download de filme
+    document.getElementById('downloadMovieBtn').addEventListener('click', function() {
+        if (currentMovie) {
+            downloadMovie(currentMovie);
+        }
+    });
+});
+
+function loadMovies(page = 1) {
+    currentPage = page;
+    
+    const category = document.getElementById('categoryFilter').value;
+    const search = document.getElementById('searchFilter').value;
+    
+    // Mostrar spinner
+    document.getElementById('loadingSpinner').classList.remove('d-none');
+    document.getElementById('moviesGrid').innerHTML = '';
+    document.getElementById('noMovies').classList.add('d-none');
+    document.getElementById('pagination').classList.add('d-none');
+    
+    // Construir URL da API
+    let url = `/api/get_movies?page=${page}`;
+    if (category) url += `&category_id=${category}`;
+    if (search) url += `&search=${search}`;
+    
+    fetch(url)
+        .then(response => response.json())
+        .then(data => {
+            document.getElementById('loadingSpinner').classList.add('d-none');
+            
+            if (data.movies && data.movies.length > 0) {
+                displayMovies(data.movies);
+                updateMovieCount(data.movies.length);
+                // TODO: Implementar paginação completa
+            } else {
+                document.getElementById('noMovies').classList.remove('d-none');
+                updateMovieCount(0);
+            }
+        });
+}
+
+function displayMovies(movies) {
+    const grid = document.getElementById('moviesGrid');
+    grid.innerHTML = '';
+    
+    movies.forEach(movie => {
+        const col = document.createElement('div');
+        col.className = 'col-md-4 col-lg-3 mb-4';
+        
+        const duration = movie.duration ? formatDuration(movie.duration) : 'N/A';
+        const year = movie.year || 'N/A';
+        const rating = movie.rating || 'N/A';
+        
+        col.innerHTML = `
+            <div class="card h-100 movie-card">
+                <div class="card-img-top bg-dark text-center py-4">
+                    <i class="bi bi-film display-4 text-light"></i>
+                </div>
+                <div class="card-body">
+                    <h6 class="card-title text-truncate" title="${movie.name}">
+                        ${movie.name}
+                    </h6>
+                    <p class="card-text small text-muted">
+                        <i class="bi bi-clock"></i> ${duration} 
+                        | <i class="bi bi-calendar"></i> ${year}
+                    </p>
+                </div>
+                <div class="card-footer bg-transparent">
+                    <div class="d-grid gap-2">
+                        <button class="btn btn-sm btn-outline-primary view-movie" 
+                                data-movie='${JSON.stringify(movie).replace(/'/g, "&#39;")}'>
+                            <i class="bi bi-eye"></i> Detalhes
+                        </button>
+                        <button class="btn btn-sm btn-success download-btn" 
+                                data-movie='${JSON.stringify(movie).replace(/'/g, "&#39;")}'>
+                            <i class="bi bi-download"></i> Baixar
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `;
+        
+        grid.appendChild(col);
+    });
+    
+    // Adicionar event listeners aos botões
+    document.querySelectorAll('.view-movie').forEach(button => {
+        button.addEventListener('click', function() {
+            const movieData = JSON.parse(this.dataset.movie.replace(/&#39;/g, "'"));
+            showMovieDetails(movieData);
+        });
+    });
+    
+    document.querySelectorAll('.download-btn').forEach(button => {
+        button.addEventListener('click', function() {
+            const movieData = JSON.parse(this.dataset.movie.replace(/&#39;/g, "'"));
+            downloadMovie(movieData);
+        });
+    });
+}
+
+function showMovieDetails(movie) {
+    currentMovie = movie;
+    
+    document.getElementById('movieModalTitle').textContent = movie.name;
+    document.getElementById('movieDescription').textContent = 
+        movie.description || 'Sem descrição disponível.';
+    document.getElementById('movieDuration').textContent = 
+        movie.duration ? formatDuration(movie.duration) : 'N/A';
+    document.getElementById('movieYear').textContent = movie.year || 'N/A';
+    document.getElementById('movieRating').textContent = movie.rating || 'N/A';
+    document.getElementById('movieCategory').textContent = 
+        movie.category_name || 'Não categorizado';
+    
+    // Configurar imagem (se disponível)
+    const poster = document.getElementById('moviePoster');
+    if (movie.stream_icon) {
+        poster.src = movie.stream_icon;
+        poster.onerror = function() {
+            this.src = 'https://via.placeholder.com/300x450?text=No+Poster';
+        };
+    } else {
+        poster.src = 'https://via.placeholder.com/300x450?text=No+Poster';
+    }
+    
+    // Mostrar modal
+    const modal = new bootstrap.Modal(document.getElementById('movieModal'));
+    modal.show();
+}
+
+function downloadMovie(movie) {
+    Swal.fire({
+        title: 'Confirmar Download',
+        html: `Deseja baixar o filme:<br><strong>${movie.name}</strong>?`,
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: 'Sim, baixar!',
+        cancelButtonText: 'Cancelar'
+    }).then((result) => {
+        if (result.isConfirmed) {
+            fetch('/api/download_movie', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ movie: movie })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    Swal.fire(
+                        'Sucesso!',
+                        'Download adicionado à fila.',
+                        'success'
+                    );
+                    
+                    // Fechar modal se estiver aberto
+                    const modal = bootstrap.Modal.getInstance(document.getElementById('movieModal'));
+                    if (modal) modal.hide();
+                } else {
+                    Swal.fire(
+                        'Erro!',
+                        data.message,
+                        'error'
+                    );
+                }
+            });
+        }
+    });
+}
+
+function formatDuration(seconds) {
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    
+    if (hours > 0) {
+        return `${hours}h ${minutes}m`;
+    } else {
+        return `${minutes}m`;
+    }
+}
+
+function updateMovieCount(count) {
+    const countDiv = document.getElementById('movieCount');
+    countDiv.innerHTML = `
+        <i class="bi bi-film text-primary"></i>
+        <strong>Filmes encontrados:</strong> ${count}
+    `;
+}
+</script>
+{% endblock %}

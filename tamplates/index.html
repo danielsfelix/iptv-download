@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8 mx-auto text-center">
+        <div class="jumbotron bg-light p-5 rounded mt-5">
+            <h1 class="display-4">
+                <i class="bi bi-download text-primary"></i>
+                IPTV Downloader
+            </h1>
+            <p class="lead">
+                Baixe filmes e séries dos seus servidores IPTV favoritos
+            </p>
+            <hr class="my-4">
+            
+            {% if connected %}
+            <div class="alert alert-success">
+                <i class="bi bi-check-circle"></i>
+                Conectado ao servidor: <strong>{{ server_name }}</strong>
+            </div>
+            
+            <div class="row mt-4">
+                <div class="col-md-6">
+                    <a href="/movies" class="btn btn-primary btn-lg w-100 mb-3">
+                        <i class="bi bi-film"></i> Baixar Filmes
+                    </a>
+                </div>
+                <div class="col-md-6">
+                    <a href="/series" class="btn btn-success btn-lg w-100 mb-3">
+                        <i class="bi bi-tv"></i> Baixar Séries
+                    </a>
+                </div>
+            </div>
+            {% else %}
+            <div class="alert alert-warning">
+                <i class="bi bi-exclamation-triangle"></i>
+                Você não está conectado a um servidor
+            </div>
+            <a href="/login" class="btn btn-primary btn-lg mt-3">
+                <i class="bi bi-plug"></i> Conectar a um Servidor
+            </a>
+            {% endif %}
+        </div>
+        
+        <div class="row mt-5">
+            <div class="col-md-4">
+                <div class="card text-center h-100">
+                    <div class="card-body">
+                        <i class="bi bi-lightning-charge text-warning display-4"></i>
+                        <h5 class="card-title">Rápido</h5>
+                        <p class="card-text">Downloads otimizados com múltiplas conexões</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card text-center h-100">
+                    <div class="card-body">
+                        <i class="bi bi-layers text-primary display-4"></i>
+                        <h5 class="card-title">Organizado</h5>
+                        <p class="card-text">Arquivos organizados automaticamente por categoria</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card text-center h-100">
+                    <div class="card-body">
+                        <i class="bi bi-shield-check text-success display-4"></i>
+                        <h5 class="card-title">Seguro</h5>
+                        <p class="card-text">Conexões seguras com suporte a proxy</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Conectar ao SocketIO
+    const socket = io();
+    
+    socket.on('connect', function() {
+        console.log('Conectado ao servidor WebSocket');
+    });
+    
+    socket.on('download_status', function(data) {
+        // Atualizar contador de downloads ativos
+        const activeDownloads = data.tasks.filter(t => 
+            t.status === 'downloading' || t.status === 'pending'
+        ).length;
+        
+        const downloadCount = document.getElementById('downloadCount');
+        if (activeDownloads > 0) {
+            downloadCount.textContent = activeDownloads;
+            downloadCount.classList.remove('d-none');
+        } else {
+            downloadCount.classList.add('d-none');
+        }
+    });
+});
+</script>
+{% endblock %}
