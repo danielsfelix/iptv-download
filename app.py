@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import atexit
 import logging
+import os
 from collections import deque
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -360,5 +361,7 @@ def handle_unexpected_error(error):  # noqa: ANN001
 if __name__ == "__main__":
     Path("downloads/filmes").mkdir(parents=True, exist_ok=True)
     Path("downloads/series").mkdir(parents=True, exist_ok=True)
-    LOGGER.info("Aplicação iniciada | http://127.0.0.1:5000")
-    app.run(host="0.0.0.0", port=5000, debug=False)
+    host = os.getenv("HOST", "0.0.0.0")
+    port = int(os.getenv("PORT", "5000"))
+    LOGGER.info("Aplicação iniciada | bind=%s:%s", host, port)
+    app.run(host=host, port=port, debug=False)
