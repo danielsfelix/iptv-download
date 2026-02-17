@@ -1,355 +1,180 @@
 {% extends "base.html" %}
 
-{% block content %}
-<div class="row">
-    <div class="col-md-3">
-        <!-- Filtros -->
-        <div class="card mb-4">
-            <div class="card-header bg-primary text-white">
-                <i class="bi bi-funnel"></i> Filtros
-            </div>
-            <div class="card-body">
-                <div class="mb-3">
-                    <label for="categoryFilter" class="form-label">Categoria</label>
-                    <select class="form-select" id="categoryFilter">
-                        <option value="">Todas as categorias</option>
-                        {% for category in categories %}
-                        <option value="{{ category.category_id }}">
-                            {{ category.category_name }}
-                        </option>
-                        {% endfor %}
-                    </select>
-                </div>
-                
-                <div class="mb-3">
-                    <label for="searchFilter" class="form-label">Buscar</label>
-                    <div class="input-group">
-                        <input type="text" class="form-control" id="searchFilter" 
-                               placeholder="Nome do filme...">
-                        <button class="btn btn-outline-secondary" type="button" id="searchButton">
-                            <i class="bi bi-search"></i>
-                        </button>
-                    </div>
-                </div>
-                
-                <div class="d-grid">
-                    <button class="btn btn-secondary" id="clearFilters">
-                        <i class="bi bi-x-circle"></i> Limpar Filtros
-                    </button>
-                </div>
-            </div>
-        </div>
-        
-        <!-- Status -->
-        <div class="card">
-            <div class="card-header bg-info text-white">
-                <i class="bi bi-info-circle"></i> Informações
-            </div>
-            <div class="card-body">
-                <p>
-                    <i class="bi bi-server text-primary"></i>
-                    <strong>Servidor:</strong> {{ server_name }}
-                </p>
-                <div id="movieCount" class="alert alert-light">
-                    Carregando filmes...
-                </div>
-            </div>
-        </div>
-    </div>
-    
-    <div class="col-md-9">
-        <!-- Lista de Filmes -->
-        <div class="card">
-            <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
-                <span>
-                    <i class="bi bi-film"></i> Filmes Disponíveis
-                </span>
-                <div class="spinner-border spinner-border-sm" role="status" id="loadingSpinner">
-                    <span class="visually-hidden">Carregando...</span>
-                </div>
-            </div>
-            <div class="card-body">
-                <div id="moviesGrid" class="row">
-                    <!-- Filmes serão carregados aqui -->
-                </div>
-                
-                <div id="noMovies" class="text-center py-5 d-none">
-                    <i class="bi bi-film display-1 text-muted"></i>
-                    <h4 class="mt-3">Nenhum filme encontrado</h4>
-                    <p class="text-muted">Tente alterar os filtros de busca</p>
-                </div>
-                
-                <!-- Paginação -->
-                <nav id="pagination" class="mt-4 d-none">
-                    <ul class="pagination justify-content-center">
-                        <!-- Paginação será gerada aqui -->
-                    </ul>
-                </nav>
-            </div>
-        </div>
-    </div>
-</div>
+{% block title %}Filmes | IPTV Downloader{% endblock %}
 
-<!-- Modal de Detalhes do Filme -->
-<div class="modal fade" id="movieModal" tabindex="-1">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="movieModalTitle"></h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <div class="row">
-                    <div class="col-md-4">
-                        <img id="moviePoster" src="" class="img-fluid rounded" 
-                             style="max-height: 300px; object-fit: cover;">
-                    </div>
-                    <div class="col-md-8">
-                        <p id="movieDescription" class="card-text"></p>
-                        <ul class="list-group list-group-flush">
-                            <li class="list-group-item">
-                                <i class="bi bi-clock text-primary"></i>
-                                <strong>Duração:</strong> <span id="movieDuration"></span>
-                            </li>
-                            <li class="list-group-item">
-                                <i class="bi bi-calendar text-primary"></i>
-                                <strong>Ano:</strong> <span id="movieYear"></span>
-                            </li>
-                            <li class="list-group-item">
-                                <i class="bi bi-star text-primary"></i>
-                                <strong>Nota:</strong> <span id="movieRating"></span>
-                            </li>
-                            <li class="list-group-item">
-                                <i class="bi bi-collection text-primary"></i>
-                                <strong>Categoria:</strong> <span id="movieCategory"></span>
-                            </li>
-                        </ul>
-                    </div>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-                    <i class="bi bi-x-circle"></i> Fechar
-                </button>
-                <button type="button" class="btn btn-primary" id="downloadMovieBtn">
-                    <i class="bi bi-download"></i> Baixar Filme
-                </button>
-            </div>
+{% block content %}
+<section class="section-head reveal">
+    <h1>Catálogo de Filmes</h1>
+    <p class="muted">Filtro por categoria e busca por nome, com download direto para a fila.</p>
+</section>
+
+<section class="layout-two reveal">
+    <aside class="panel">
+        <h2>Filtros</h2>
+
+        <label for="movieCategory">Categoria</label>
+        <select id="movieCategory">
+            <option value="">Todas</option>
+            {% for category in categories %}
+            <option value="{{ category.category_id }}">{{ category.category_name }}</option>
+            {% endfor %}
+        </select>
+
+        <label for="movieSearch">Buscar</label>
+        <input id="movieSearch" type="text" placeholder="Digite parte do nome">
+
+        <div class="actions">
+            <button id="movieSearchBtn" class="btn btn-primary">Aplicar</button>
+            <button id="movieClearBtn" class="btn btn-ghost">Limpar</button>
         </div>
-    </div>
-</div>
+
+        <div class="metric">
+            <span class="metric-title">Itens encontrados</span>
+            <strong id="movieCount">0</strong>
+        </div>
+    </aside>
+
+    <article class="panel">
+        <div class="panel-header">
+            <h2>Resultados</h2>
+            <button id="movieReloadBtn" class="btn btn-ghost btn-mini">Atualizar</button>
+        </div>
+        <div id="moviesGrid" class="cards"></div>
+        <p id="movieEmpty" class="muted">Sem resultados para os filtros atuais.</p>
+    </article>
+</section>
+
+<dialog id="movieDialog" class="modal">
+    <article class="modal-card">
+        <header>
+            <h3 id="movieDialogTitle">Filme</h3>
+            <button id="movieDialogClose" class="btn btn-ghost btn-mini">Fechar</button>
+        </header>
+        <div class="modal-body">
+            <p><strong>Categoria:</strong> <span id="movieDialogCategory">-</span></p>
+            <p><strong>Ano:</strong> <span id="movieDialogYear">-</span></p>
+            <p><strong>Duração:</strong> <span id="movieDialogDuration">-</span></p>
+            <p><strong>Descrição:</strong></p>
+            <p id="movieDialogDescription" class="muted">Sem descrição.</p>
+        </div>
+        <footer>
+            <button id="movieDialogDownload" class="btn btn-primary">Baixar</button>
+        </footer>
+    </article>
+</dialog>
 {% endblock %}
 
 {% block scripts %}
 <script>
-let currentMovie = null;
-let currentPage = 1;
-const moviesPerPage = 12;
+const state = { movies: [], selectedMovie: null };
 
-document.addEventListener('DOMContentLoaded', function() {
-    // Carregar filmes iniciais
-    loadMovies();
-    
-    // Event listeners para filtros
-    document.getElementById('categoryFilter').addEventListener('change', loadMovies);
-    document.getElementById('searchButton').addEventListener('click', loadMovies);
-    document.getElementById('searchFilter').addEventListener('keypress', function(e) {
-        if (e.key === 'Enter') loadMovies();
-    });
-    document.getElementById('clearFilters').addEventListener('click', function() {
-        document.getElementById('categoryFilter').value = '';
-        document.getElementById('searchFilter').value = '';
-        loadMovies();
-    });
-    
-    // Download de filme
-    document.getElementById('downloadMovieBtn').addEventListener('click', function() {
-        if (currentMovie) {
-            downloadMovie(currentMovie);
-        }
-    });
-});
+const moviesGrid = document.getElementById("moviesGrid");
+const movieEmpty = document.getElementById("movieEmpty");
+const movieCount = document.getElementById("movieCount");
+const movieCategory = document.getElementById("movieCategory");
+const movieSearch = document.getElementById("movieSearch");
+const movieDialog = document.getElementById("movieDialog");
 
-function loadMovies(page = 1) {
-    currentPage = page;
-    
-    const category = document.getElementById('categoryFilter').value;
-    const search = document.getElementById('searchFilter').value;
-    
-    // Mostrar spinner
-    document.getElementById('loadingSpinner').classList.remove('d-none');
-    document.getElementById('moviesGrid').innerHTML = '';
-    document.getElementById('noMovies').classList.add('d-none');
-    document.getElementById('pagination').classList.add('d-none');
-    
-    // Construir URL da API
-    let url = `/api/get_movies?page=${page}`;
-    if (category) url += `&category_id=${category}`;
-    if (search) url += `&search=${search}`;
-    
-    fetch(url)
-        .then(response => response.json())
-        .then(data => {
-            document.getElementById('loadingSpinner').classList.add('d-none');
-            
-            if (data.movies && data.movies.length > 0) {
-                displayMovies(data.movies);
-                updateMovieCount(data.movies.length);
-                // TODO: Implementar paginação completa
-            } else {
-                document.getElementById('noMovies').classList.remove('d-none');
-                updateMovieCount(0);
-            }
-        });
+async function loadMovies() {
+    const params = new URLSearchParams();
+    if (movieCategory.value) params.set("category_id", movieCategory.value);
+    if (movieSearch.value.trim()) params.set("search", movieSearch.value.trim());
+
+    try {
+        const data = await App.api(`/api/movies?${params.toString()}`);
+        state.movies = data.movies || [];
+        renderMovies();
+    } catch (error) {
+        App.toast(error.message, "error");
+    }
 }
 
-function displayMovies(movies) {
-    const grid = document.getElementById('moviesGrid');
-    grid.innerHTML = '';
-    
-    movies.forEach(movie => {
-        const col = document.createElement('div');
-        col.className = 'col-md-4 col-lg-3 mb-4';
-        
-        const duration = movie.duration ? formatDuration(movie.duration) : 'N/A';
-        const year = movie.year || 'N/A';
-        const rating = movie.rating || 'N/A';
-        
-        col.innerHTML = `
-            <div class="card h-100 movie-card">
-                <div class="card-img-top bg-dark text-center py-4">
-                    <i class="bi bi-film display-4 text-light"></i>
-                </div>
-                <div class="card-body">
-                    <h6 class="card-title text-truncate" title="${movie.name}">
-                        ${movie.name}
-                    </h6>
-                    <p class="card-text small text-muted">
-                        <i class="bi bi-clock"></i> ${duration} 
-                        | <i class="bi bi-calendar"></i> ${year}
-                    </p>
-                </div>
-                <div class="card-footer bg-transparent">
-                    <div class="d-grid gap-2">
-                        <button class="btn btn-sm btn-outline-primary view-movie" 
-                                data-movie='${JSON.stringify(movie).replace(/'/g, "&#39;")}'>
-                            <i class="bi bi-eye"></i> Detalhes
-                        </button>
-                        <button class="btn btn-sm btn-success download-btn" 
-                                data-movie='${JSON.stringify(movie).replace(/'/g, "&#39;")}'>
-                            <i class="bi bi-download"></i> Baixar
-                        </button>
-                    </div>
-                </div>
+function renderMovies() {
+    moviesGrid.innerHTML = "";
+    movieCount.textContent = state.movies.length;
+
+    if (state.movies.length === 0) {
+        movieEmpty.style.display = "block";
+        return;
+    }
+
+    movieEmpty.style.display = "none";
+
+    state.movies.forEach((movie, idx) => {
+        const card = document.createElement("article");
+        card.className = "content-card";
+        card.innerHTML = `
+            <h3>${App.escape(movie.name || "Sem nome")}</h3>
+            <p class="muted">
+                ${App.escape(movie.category_name || "Outros")}
+                ${movie.year ? ` · ${App.escape(String(movie.year))}` : ""}
+            </p>
+            <div class="actions">
+                <button class="btn btn-ghost btn-mini" data-action="details" data-idx="${idx}">Detalhes</button>
+                <button class="btn btn-primary btn-mini" data-action="download" data-idx="${idx}">Baixar</button>
             </div>
         `;
-        
-        grid.appendChild(col);
-    });
-    
-    // Adicionar event listeners aos botões
-    document.querySelectorAll('.view-movie').forEach(button => {
-        button.addEventListener('click', function() {
-            const movieData = JSON.parse(this.dataset.movie.replace(/&#39;/g, "'"));
-            showMovieDetails(movieData);
-        });
-    });
-    
-    document.querySelectorAll('.download-btn').forEach(button => {
-        button.addEventListener('click', function() {
-            const movieData = JSON.parse(this.dataset.movie.replace(/&#39;/g, "'"));
-            downloadMovie(movieData);
-        });
+        moviesGrid.appendChild(card);
     });
 }
 
 function showMovieDetails(movie) {
-    currentMovie = movie;
-    
-    document.getElementById('movieModalTitle').textContent = movie.name;
-    document.getElementById('movieDescription').textContent = 
-        movie.description || 'Sem descrição disponível.';
-    document.getElementById('movieDuration').textContent = 
-        movie.duration ? formatDuration(movie.duration) : 'N/A';
-    document.getElementById('movieYear').textContent = movie.year || 'N/A';
-    document.getElementById('movieRating').textContent = movie.rating || 'N/A';
-    document.getElementById('movieCategory').textContent = 
-        movie.category_name || 'Não categorizado';
-    
-    // Configurar imagem (se disponível)
-    const poster = document.getElementById('moviePoster');
-    if (movie.stream_icon) {
-        poster.src = movie.stream_icon;
-        poster.onerror = function() {
-            this.src = 'https://via.placeholder.com/300x450?text=No+Poster';
-        };
-    } else {
-        poster.src = 'https://via.placeholder.com/300x450?text=No+Poster';
-    }
-    
-    // Mostrar modal
-    const modal = new bootstrap.Modal(document.getElementById('movieModal'));
-    modal.show();
+    state.selectedMovie = movie;
+    document.getElementById("movieDialogTitle").textContent = movie.name || "Filme";
+    document.getElementById("movieDialogCategory").textContent = movie.category_name || "Outros";
+    document.getElementById("movieDialogYear").textContent = movie.year || "-";
+    document.getElementById("movieDialogDuration").textContent = movie.duration || "-";
+    document.getElementById("movieDialogDescription").textContent = movie.plot || movie.description || "Sem descrição.";
+    movieDialog.showModal();
 }
 
-function downloadMovie(movie) {
-    Swal.fire({
-        title: 'Confirmar Download',
-        html: `Deseja baixar o filme:<br><strong>${movie.name}</strong>?`,
-        icon: 'question',
-        showCancelButton: true,
-        confirmButtonText: 'Sim, baixar!',
-        cancelButtonText: 'Cancelar'
-    }).then((result) => {
-        if (result.isConfirmed) {
-            fetch('/api/download_movie', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({ movie: movie })
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    Swal.fire(
-                        'Sucesso!',
-                        'Download adicionado à fila.',
-                        'success'
-                    );
-                    
-                    // Fechar modal se estiver aberto
-                    const modal = bootstrap.Modal.getInstance(document.getElementById('movieModal'));
-                    if (modal) modal.hide();
-                } else {
-                    Swal.fire(
-                        'Erro!',
-                        data.message,
-                        'error'
-                    );
-                }
-            });
-        }
-    });
-}
-
-function formatDuration(seconds) {
-    const hours = Math.floor(seconds / 3600);
-    const minutes = Math.floor((seconds % 3600) / 60);
-    
-    if (hours > 0) {
-        return `${hours}h ${minutes}m`;
-    } else {
-        return `${minutes}m`;
+async function queueMovieDownload(movie) {
+    try {
+        const data = await App.api("/api/download/movie", {
+            method: "POST",
+            body: JSON.stringify({ movie })
+        });
+        App.toast(data.message, "success");
+    } catch (error) {
+        App.toast(error.message, "error");
     }
 }
 
-function updateMovieCount(count) {
-    const countDiv = document.getElementById('movieCount');
-    countDiv.innerHTML = `
-        <i class="bi bi-film text-primary"></i>
-        <strong>Filmes encontrados:</strong> ${count}
-    `;
-}
+moviesGrid.addEventListener("click", async (event) => {
+    const button = event.target.closest("button[data-action]");
+    if (!button) return;
+
+    const idx = Number(button.dataset.idx);
+    const movie = state.movies[idx];
+    if (!movie) return;
+
+    if (button.dataset.action === "details") {
+        showMovieDetails(movie);
+        return;
+    }
+    if (button.dataset.action === "download") {
+        await queueMovieDownload(movie);
+    }
+});
+
+document.getElementById("movieSearchBtn").addEventListener("click", loadMovies);
+document.getElementById("movieReloadBtn").addEventListener("click", loadMovies);
+document.getElementById("movieClearBtn").addEventListener("click", () => {
+    movieCategory.value = "";
+    movieSearch.value = "";
+    loadMovies();
+});
+movieSearch.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") loadMovies();
+});
+
+document.getElementById("movieDialogClose").addEventListener("click", () => movieDialog.close());
+document.getElementById("movieDialogDownload").addEventListener("click", async () => {
+    if (!state.selectedMovie) return;
+    await queueMovieDownload(state.selectedMovie);
+    movieDialog.close();
+});
+
+loadMovies();
 </script>
 {% endblock %}

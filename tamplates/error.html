@@ -1,28 +1,16 @@
 {% extends "base.html" %}
 
+{% block title %}Erro | IPTV Downloader{% endblock %}
+
 {% block content %}
-<div class="row justify-content-center">
-    <div class="col-md-6">
-        <div class="card text-center">
-            <div class="card-header bg-danger text-white">
-                <h4 class="mb-0">
-                    <i class="bi bi-exclamation-triangle"></i> Erro
-                </h4>
-            </div>
-            <div class="card-body py-5">
-                <i class="bi bi-x-circle display-1 text-danger"></i>
-                <h3 class="mt-4">Oops! Algo deu errado</h3>
-                <p class="lead mt-3">{{ message }}</p>
-                <div class="mt-4">
-                    <a href="/" class="btn btn-primary">
-                        <i class="bi bi-house"></i> Voltar para o Início
-                    </a>
-                    <a href="/login" class="btn btn-secondary ms-2">
-                        <i class="bi bi-server"></i> Conectar ao Servidor
-                    </a>
-                </div>
-            </div>
-        </div>
+<section class="panel reveal">
+    <h1>Algo deu errado</h1>
+    <p class="muted">{{ message }}</p>
+    <div class="actions">
+        <a class="btn btn-primary" href="{{ action_url if action_url else '/' }}">
+            {{ action_label if action_label else 'Voltar' }}
+        </a>
+        <a class="btn btn-ghost" href="/downloads">Abrir logs</a>
     </div>
-</div>
+</section>
 {% endblock %}

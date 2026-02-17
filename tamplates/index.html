@@ -1,104 +1,176 @@
 {% extends "base.html" %}
 
+{% block title %}Conexão | IPTV Downloader{% endblock %}
+
 {% block content %}
-<div class="row">
-    <div class="col-md-8 mx-auto text-center">
-        <div class="jumbotron bg-light p-5 rounded mt-5">
-            <h1 class="display-4">
-                <i class="bi bi-download text-primary"></i>
-                IPTV Downloader
-            </h1>
-            <p class="lead">
-                Baixe filmes e séries dos seus servidores IPTV favoritos
-            </p>
-            <hr class="my-4">
-            
-            {% if connected %}
-            <div class="alert alert-success">
-                <i class="bi bi-check-circle"></i>
-                Conectado ao servidor: <strong>{{ server_name }}</strong>
-            </div>
-            
-            <div class="row mt-4">
-                <div class="col-md-6">
-                    <a href="/movies" class="btn btn-primary btn-lg w-100 mb-3">
-                        <i class="bi bi-film"></i> Baixar Filmes
-                    </a>
-                </div>
-                <div class="col-md-6">
-                    <a href="/series" class="btn btn-success btn-lg w-100 mb-3">
-                        <i class="bi bi-tv"></i> Baixar Séries
-                    </a>
-                </div>
-            </div>
-            {% else %}
-            <div class="alert alert-warning">
-                <i class="bi bi-exclamation-triangle"></i>
-                Você não está conectado a um servidor
-            </div>
-            <a href="/login" class="btn btn-primary btn-lg mt-3">
-                <i class="bi bi-plug"></i> Conectar a um Servidor
-            </a>
-            {% endif %}
+<section class="hero reveal">
+    <p class="kicker">Fase 1 sem login</p>
+    <h1>Conecte, navegue e baixe com logs completos</h1>
+    <p class="lead">
+        Esta versão usa a lógica original do downloader, agora com interface web e fila de downloads.
+    </p>
+</section>
+
+<section class="layout-two reveal">
+    <article class="panel">
+        <h2>Servidor Salvo</h2>
+        <p class="muted">Use uma configuração já salva em <code>servers.json</code>.</p>
+
+        <label for="savedServerSelect">Servidor</label>
+        <select id="savedServerSelect">
+            <option value="">Selecione um servidor</option>
+            {% for server in servers %}
+            <option value="{{ server.name }}">
+                {{ server.name }} ({{ server.url }})
+            </option>
+            {% endfor %}
+        </select>
+
+        <div class="actions">
+            <button id="connectSavedBtn" class="btn btn-primary">Conectar</button>
+            <button id="deleteSavedBtn" class="btn btn-ghost">Excluir</button>
         </div>
-        
-        <div class="row mt-5">
-            <div class="col-md-4">
-                <div class="card text-center h-100">
-                    <div class="card-body">
-                        <i class="bi bi-lightning-charge text-warning display-4"></i>
-                        <h5 class="card-title">Rápido</h5>
-                        <p class="card-text">Downloads otimizados com múltiplas conexões</p>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-4">
-                <div class="card text-center h-100">
-                    <div class="card-body">
-                        <i class="bi bi-layers text-primary display-4"></i>
-                        <h5 class="card-title">Organizado</h5>
-                        <p class="card-text">Arquivos organizados automaticamente por categoria</p>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-4">
-                <div class="card text-center h-100">
-                    <div class="card-body">
-                        <i class="bi bi-shield-check text-success display-4"></i>
-                        <h5 class="card-title">Seguro</h5>
-                        <p class="card-text">Conexões seguras com suporte a proxy</p>
-                    </div>
-                </div>
-            </div>
+    </article>
+
+    <article class="panel">
+        <h2>Novo Servidor</h2>
+        <p class="muted">Conexão direta sem tela de login.</p>
+
+        <label for="serverName">Apelido</label>
+        <input id="serverName" type="text" placeholder="Meu servidor principal">
+
+        <label for="serverUrl">URL</label>
+        <input id="serverUrl" type="text" placeholder="http://dominio.com:80">
+
+        <label for="serverUser">Usuário</label>
+        <input id="serverUser" type="text" placeholder="usuario">
+
+        <label for="serverPassword">Senha</label>
+        <input id="serverPassword" type="password" placeholder="senha">
+
+        <label for="serverProxy">Proxy (opcional)</label>
+        <input id="serverProxy" type="text" placeholder="ip:porta">
+
+        <label class="inline-check">
+            <input id="saveServer" type="checkbox" checked>
+            Salvar este servidor
+        </label>
+
+        <div class="actions">
+            <button id="connectNewBtn" class="btn btn-primary">Conectar e validar</button>
+            <button id="disconnectBtn" class="btn btn-danger">Desconectar</button>
         </div>
-    </div>
-</div>
+    </article>
+</section>
+
+<section class="quick-grid reveal">
+    <a href="/movies" class="quick-card">
+        <h3>Filmes</h3>
+        <p>Buscar VOD por nome ou categoria e adicionar à fila.</p>
+    </a>
+    <a href="/series" class="quick-card">
+        <h3>Séries</h3>
+        <p>Abrir temporadas, baixar episódio único ou temporada completa.</p>
+    </a>
+    <a href="/downloads" class="quick-card">
+        <h3>Downloads + Logs</h3>
+        <p>Monitorar progresso, erros e últimas linhas do log.</p>
+    </a>
+</section>
 {% endblock %}
 
 {% block scripts %}
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    // Conectar ao SocketIO
-    const socket = io();
-    
-    socket.on('connect', function() {
-        console.log('Conectado ao servidor WebSocket');
-    });
-    
-    socket.on('download_status', function(data) {
-        // Atualizar contador de downloads ativos
-        const activeDownloads = data.tasks.filter(t => 
-            t.status === 'downloading' || t.status === 'pending'
-        ).length;
-        
-        const downloadCount = document.getElementById('downloadCount');
-        if (activeDownloads > 0) {
-            downloadCount.textContent = activeDownloads;
-            downloadCount.classList.remove('d-none');
-        } else {
-            downloadCount.classList.add('d-none');
-        }
-    });
+const savedServerSelect = document.getElementById("savedServerSelect");
+const connectSavedBtn = document.getElementById("connectSavedBtn");
+const deleteSavedBtn = document.getElementById("deleteSavedBtn");
+const connectNewBtn = document.getElementById("connectNewBtn");
+const disconnectBtn = document.getElementById("disconnectBtn");
+
+connectSavedBtn.addEventListener("click", async () => {
+    const serverName = savedServerSelect.value;
+    if (!serverName) {
+        App.toast("Selecione um servidor salvo.", "warn");
+        return;
+    }
+    connectSavedBtn.disabled = true;
+    try {
+        const data = await App.api("/api/connect", {
+            method: "POST",
+            body: JSON.stringify({
+                server_name: serverName,
+                use_saved: true
+            })
+        });
+        App.toast(data.message, "success");
+        await App.refreshStatus();
+    } catch (error) {
+        App.toast(error.message, "error");
+    } finally {
+        connectSavedBtn.disabled = false;
+    }
+});
+
+deleteSavedBtn.addEventListener("click", async () => {
+    const serverName = savedServerSelect.value;
+    if (!serverName) {
+        App.toast("Selecione um servidor para excluir.", "warn");
+        return;
+    }
+    if (!confirm(`Excluir servidor '${serverName}'?`)) {
+        return;
+    }
+    deleteSavedBtn.disabled = true;
+    try {
+        const data = await App.api("/api/servers/delete", {
+            method: "POST",
+            body: JSON.stringify({ server_name: serverName })
+        });
+        App.toast(data.message, "success");
+        location.reload();
+    } catch (error) {
+        App.toast(error.message, "error");
+    } finally {
+        deleteSavedBtn.disabled = false;
+    }
+});
+
+connectNewBtn.addEventListener("click", async () => {
+    const payload = {
+        name: document.getElementById("serverName").value.trim(),
+        url: document.getElementById("serverUrl").value.trim(),
+        username: document.getElementById("serverUser").value.trim(),
+        password: document.getElementById("serverPassword").value,
+        proxy: document.getElementById("serverProxy").value.trim(),
+        save_server: document.getElementById("saveServer").checked
+    };
+
+    connectNewBtn.disabled = true;
+    try {
+        const data = await App.api("/api/connect", {
+            method: "POST",
+            body: JSON.stringify(payload)
+        });
+        App.toast(data.message, "success");
+        await App.refreshStatus();
+    } catch (error) {
+        App.toast(error.message, "error");
+    } finally {
+        connectNewBtn.disabled = false;
+    }
+});
+
+disconnectBtn.addEventListener("click", async () => {
+    disconnectBtn.disabled = true;
+    try {
+        const data = await App.api("/api/disconnect", { method: "POST" });
+        App.toast(data.message, "success");
+        await App.refreshStatus();
+    } catch (error) {
+        App.toast(error.message, "error");
+    } finally {
+        disconnectBtn.disabled = false;
+    }
 });
 </script>
 {% endblock %}
